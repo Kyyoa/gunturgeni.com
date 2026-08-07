@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scan QR — Guntur Geni</title>
+<link rel="stylesheet" href="style.css">
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<style>
+.qr-wrap{max-width:540px;margin:0 auto}
+#qr-reader{width:100%;border:none!important;border-radius:8px;overflow:hidden}
+#qr-reader video{border-radius:8px}
+#qr-reader__dashboard_section_csr>span{display:none!important}
+#qr-reader__dashboard_section_csr button{background:var(--accent);color:#fff;border:none;padding:10px 20px;border-radius:6px;cursor:pointer;font-weight:700;margin-top:8px}
+#qr-reader__dashboard_section_csr button:hover{background:var(--accent-hover)}
+#qr-reader__dashboard_section_csr select{background:#181818;border:1px solid #333;color:#fff;padding:6px 10px;border-radius:6px;margin:4px}
+</style>
+</head>
+<body>
+<aside class="sidebar">
+  <div class="brand"><h2>GUNTUR GENI</h2><small id="roleLabel">Admin Panel</small></div>
+  <nav>
+    <a href="index.html"><span class="nav-icon">📊</span><span>Dashboard</span></a>
+    <a href="scan-qr.html"><span class="nav-icon">📷</span><span>Scan QR</span></a>
+    <a href="members.html"><span class="nav-icon">👥</span><span>Member</span></a>
+    <a href="payments.html"><span class="nav-icon">💰</span><span>Pembayaran</span></a>
+    <a href="attendance.html"><span class="nav-icon">📋</span><span>Presensi</span></a>
+    <a href="trainers.html" class="admin-only"><span class="nav-icon">🏋️</span><span>Trainer</span></a>
+    <div class="nav-footer"><a href="#" onclick="signOut()"><span class="nav-icon">🚪</span><span>Keluar</span></a></div>
+  </nav>
+</aside>
+<div class="main">
+  <div class="topbar"><h1>Scan QR</h1><div class="topbar-right"><span id="userDisplay"></span><div class="user-avatar" id="userAvatar">A</div></div></div>
+  <div class="qr-wrap">
+    <div class="card">
+      <div id="scannerIdle" style="text-align:center;padding:40px">
+        <div style="font-size:48px;margin-bottom:12px">📷</div>
+        <p style="color:#aaa">Arahkan QR Code member ke kamera</p>
+        <button id="startCamBtn" class="btn btn-pr" onclick="startCamera()" style="margin-top:12px"><span>📷</span> Aktifkan Kamera</button>
+      </div>
+      <div id="qr-reader" style="display:none"></div>
+      <div id="camActiveBar" style="display:none;text-align:center;margin-top:8px">
+        <button class="btn btn-outline" onclick="stopCamera()">✕ Matikan Kamera</button>
+      </div>
+      <hr style="border-color:#333;margin:24px 0">
+      <p style="color:#666;font-size:13px;text-align:center;margin-bottom:8px">Atau masukkan ID manual</p>
+      <div style="display:flex;gap:8px">
+        <input type="text" id="manualQr" placeholder="Masukkan UUID member..." style="flex:1">
+        <button class="btn btn-pr" onclick="cariManual()">Cari</button>
+      </div>
+      <div id="result" style="margin-top:16px"></div>
+    </div>
+  </div>
+</div>
+<div id="toast" class="toast"></div>
+<style>
+.member-card{background:var(--card);border-radius:12px;padding:24px;border:1px solid #333}
+.member-card .card-header{display:flex;align-items:center;gap:16px;margin-bottom:20px}
+.member-card .avatar{width:56px;height:56px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700;color:#fff;flex-shrink:0}
+.member-card .name{font-size:18px;font-weight:700}
+.member-card .code{font-size:12px;color:#666;margin-top:2px}
+.info-row{display:flex;padding:8px 0;border-top:1px solid #222;font-size:14px}
+.info-label{width:150px;color:#888;flex-shrink:0}
+.info-value{color:#ddd}
+.card-actions{display:flex;gap:8px;margin-top:16px}
+.card-actions .btn{flex:1;text-align:center;padding:14px;font-size:14px}
+.error-card{display:flex;align-items:center;gap:12px;padding:16px;border-radius:8px;background:rgba(255,50,50,.1);border:1px solid rgba(255,50,50,.3)}
+.error-card .err-icon{font-size:24px}
+.error-card .err-msg{color:#ff6b6b;font-size:14px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);padding:12px 24px;border-radius:8px;font-size:14px;font-weight:600;z-index:9999;display:none}
+.toast.show{display:block}
+.toast.toast-success{background:#1a3a1a;color:#4caf50;border:1px solid #2e7d32}
+.toast.toast-error{background:#3a1a1a;color:#ff5252;border:1px solid #c62828}
+.badge{display:inline-block;padding:4px 10px;border-radius:20px;font-size:12px;font-weight:700}
+.badge-active{background:#1a3a1a;color:#4caf50}
+.badge-pending{background:#3a3a1a;color:#ffc107}
+.badge-expired{background:#3a1a1a;color:#ff5252}
+@keyframes popIn{0%{transform:scale(0);opacity:0}70%{transform:scale(1.2)}100%{transform:scale(1);opacity:1}}
+@media(max-width:768px){
+  .info-row{flex-direction:column;padding:6px 0}
+  .info-label{width:auto}
+  .card-actions{flex-direction:column}
+}
+</style>
+<script src="js/auth.js"></script>
+<script>
+let html5QrCode = null
+let isScanning = false
+let processingQr = false
+let lastScannedCode = ''
+let scanCooldown = 0
+
+function onQrSuccess(decodedText, decodedResult) {
+  const now = Date.now()
+  if (processingQr || now - scanCooldown < 2000 || decodedText === lastScannedCode) return
+  lastScannedCode = decodedText
+  scanCooldown = now
+  processingQr = true
+  if (html5QrCode && isScanning) { try { html5QrCode.pause() } catch {} }
+  processMemberId(decodedText.trim()).finally(() => { processingQr = false })
+}
+
+async function startCamera() {
+  const readerEl = document.getElementById('qr-reader')
+  const idleEl = document.getElementById('scannerIdle')
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    showToast('Browser tidak mendukung akses kamera.', 'error'); return
+  }
+  try {
+    const testStream = await navigator.mediaDevices.getUserMedia({ video: true })
+    testStream.getTracks().forEach(t => t.stop())
+  } catch (err) {
+    showToast('Kamera error: ' + err.name, 'error'); return
+  }
+  idleEl.style.display = 'none'
+  readerEl.style.display = 'block'
+  document.getElementById('startCamBtn').style.display = 'none'
+  document.getElementById('camActiveBar').style.display = 'block'
+  document.getElementById('scannerIdle').style.display = 'none'
+  readerEl.style.display = 'block'
+  html5QrCode = new Html5Qrcode("qr-reader")
+  try {
+    await html5QrCode.start(
+      { facingMode: "environment" },
+      { fps: 15, qrbox: { width: 280, height: 280 } },
+      onQrSuccess,
+      () => {}
+    )
+    isScanning = true
+  } catch (err) {
+    showToast('Gagal: ' + err.message, 'error')
+    stopCamera()
+  }
+}
+
+function stopCamera() {
+  if (html5QrCode && isScanning) {
+    html5QrCode.stop().catch(() => {})
+    isScanning = false
+  }
+  document.getElementById('qr-reader').style.display = 'none'
+  document.getElementById('scannerIdle').style.display = 'block'
+  document.getElementById('camActiveBar').style.display = 'none'
+  document.getElementById('startCamBtn').style.display = 'inline-flex'
+}
+
+function cariManual() {
+  if (processingQr) return
+  const val = document.getElementById('manualQr').value.trim()
+  if (!val) return
+  processingQr = true
+  processMemberId(val).finally(() => { processingQr = false })
+}
+
+async function processMemberId(raw) {
+  if (!raw) { showError('QR Code tidak dikenali.'); resumeScan(); return }
+  let id = raw.trim()
+  const urlMatch = id.match(/[?&]id=([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})/i)
+  if (urlMatch) id = urlMatch[1]
+  id = id.replace(/[^0-9a-f-]/gi, '').toLowerCase()
+  const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+  if (!uuidRe.test(id)) { showError('QR Code tidak dikenali.'); resumeScan(); return }
+  try {
+    const mem = await api('/rest/v1/members?select=id,full_name,email,phone,status,membership_expires_at,created_at&id=eq.'+id+'&deleted_at=is.null')
+    if (!mem || !mem.length) { showError('Member tidak ditemukan.'); resumeScan(); return }
+    const m = mem[0]
+    const today = new Date().toISOString().split('T')[0]
+    const memships = await api('/rest/v1/member_memberships?select=*,plan:membership_plans(name,price)&member_id=eq.'+m.id+'&order=ends_at.desc&limit=10')
+    const activeMem = memships.find(x => x.status === 'active' && x.ends_at && x.ends_at >= today && (!x.starts_at || x.starts_at <= today))
+    const memberExpired = m.membership_expires_at && m.membership_expires_at < today
+    const memberStatusExpired = m.status === 'expired'
+    const isActive = activeMem && !memberExpired && !memberStatusExpired
+    let alreadyCheckedIn = false
+    try {
+      const att = await api('/rest/v1/attendances?select=id&member_id=eq.'+m.id+'&checkin_date=eq.'+today+'&limit=1')
+      alreadyCheckedIn = att && att.length > 0
+    } catch {}
+    const isPending = !activeMem && m.status !== 'expired'
+    const statusBadge = isActive
+      ? '<span class="badge badge-active">🟢 Active</span>'
+      : isPending
+        ? '<span class="badge badge-pending">🟡 Pending</span>'
+        : '<span class="badge badge-expired">🔴 Expired</span>'
+    const planName = activeMem?.plan?.name || '-'
+    const endsAt = activeMem?.ends_at || '-'
+    let html = '<div class="member-card" style="position:relative"><button onclick="resetScan()" style="position:absolute;top:8px;right:8px;background:none;border:none;font-size:20px;cursor:pointer;color:#888;padding:4px;line-height:1" title="Scan ulang">⟳</button><div class="card-header"><div class="avatar"><span>'+m.full_name.charAt(0).toUpperCase()+'</span></div><div><div class="name">'+escapeHtml(m.full_name)+'</div><div class="code">ID: '+m.id.substring(0, 8)+'...</div><div style="margin-top:4px">'+statusBadge+'</div></div></div><div class="info-row"><span class="info-label">Email</span><span class="info-value">'+escapeHtml(m.email||'-')+'</span></div><div class="info-row"><span class="info-label">Telepon</span><span class="info-value">'+escapeHtml(m.phone||'-')+'</span></div><div class="info-row"><span class="info-label">Jenis Membership</span><span class="info-value">'+escapeHtml(planName)+'</span></div><div class="info-row"><span class="info-label">Berlaku Sampai</span><span class="info-value">'+endsAt+'</span></div><div class="info-row"><span class="info-label">Status Membership</span><span class="info-value">'+statusBadge+'</span></div>'
+    if (alreadyCheckedIn) {
+      html += '<div class="error-card" style="margin-top:16px"><div class="err-icon">⚠️</div><div class="err-msg">Member sudah melakukan check-in hari ini.</div></div>'
+    } else if (isActive) {
+      html += '<div class="card-actions"><button class="btn btn-green" onclick="doCheckin(\''+m.id+'\')">✅ CHECK IN</button></div>'
+    } else if (isPending) {
+      html += '<div class="error-card" style="margin-top:16px"><div class="err-icon">🟡</div><div class="err-msg">Belum memiliki membership aktif. Silakan daftar paket terlebih dahulu.</div></div><div class="card-actions"><button class="btn btn-pr" onclick="renewMember(\''+m.id+'\',\'Member Baru\')">📋 Daftar Member Baru Rp70.000</button><button class="btn btn-pr" onclick="renewMember(\''+m.id+'\',\'Daily Pass\')">🎫 Daily Pass Rp15.000</button></div>'
+    } else {
+      html += '<div class="error-card" style="margin-top:16px"><div class="err-icon">⛔</div><div class="err-msg">Membership telah berakhir.</div></div><div class="card-actions"><button class="btn btn-yellow" onclick="renewMember(\''+m.id+'\',\'Perpanjang Member\')">🔄 Perpanjang Rp50.000</button><button class="btn btn-pr" onclick="renewMember(\''+m.id+'\',\'Daily Pass\')">🎫 Daily Pass Rp15.000</button></div>'
+    }
+    html += '</div>'
+    document.getElementById('result').innerHTML = html
+  } catch (e) {
+    showError('Gagal: ' + e.message); resumeScan()
+  }
+}
+
+async function doCheckin(memberId) {
+  try {
+    const r = await api('/rest/v1/rpc/checkin_member', { method: 'POST', body: JSON.stringify({ p_member_id: memberId }), headers: { 'Content-Type': 'application/json' } })
+    if (r && r.ok === false) { showToast('⛔ ' + (r.error || 'Gagal'), 'error'); return }
+    // Animasi sukses
+    document.getElementById('result').innerHTML = '<div style="text-align:center;padding:40px"><div style="font-size:64px;color:#4caf50;animation:popIn .4s ease">✅</div><div style="font-size:20px;font-weight:700;margin-top:12px;color:#4caf50">Check-in Berhasil!</div><div style="color:#666;margin-top:4px">' + new Date().toLocaleTimeString('id-ID') + '</div></div>'
+    setTimeout(() => { resetScan() }, 2000)
+  } catch (e) {
+    showToast('⛔ ' + e.message, 'error'); resumeScan()
+  }
+}
+
+async function renewMember(memberId, planName) {
+  try {
+    const plans = await api('/rest/v1/membership_plans?name=eq.'+encodeURIComponent(planName))
+    if (!plans || !plans.length) { showToast('Paket tidak ditemukan', 'error'); return }
+    const plan = plans[0]
+    await api('/rest/v1/rpc/renew_membership', { method: 'POST', body: JSON.stringify({ p_member_id: memberId, p_plan_id: plan.id }), headers: { 'Content-Type': 'application/json' } })
+    showToast('✅ Berhasil!', 'success'); await processMemberId(memberId)
+  } catch (e) {
+    showToast('Gagal: ' + e.message, 'error')
+  }
+}
+
+function showError(msg) {
+  document.getElementById('result').innerHTML = '<div class="error-card"><div class="err-icon">⚠️</div><div class="err-msg">'+escapeHtml(msg)+'</div></div>'
+}
+
+async function resetScan() {
+  document.getElementById('result').innerHTML = ''
+  document.getElementById('manualQr').value = ''
+  if (html5QrCode && isScanning) {
+    try { await html5QrCode.stop() } catch {}
+    document.getElementById('qr-reader').innerHTML = ''
+    html5QrCode = new Html5Qrcode("qr-reader")
+    lastScannedCode = ''
+    scanCooldown = 0
+    processingQr = false
+    try {
+      await html5QrCode.start(
+        { facingMode: "environment" },
+        { fps: 15, qrbox: { width: 280, height: 280 } },
+        onQrSuccess,
+        () => {}
+      )
+    } catch (err) {
+      showToast('Gagal: ' + err.message, 'error')
+    }
+  }
+}
+
+function resumeScan() {
+  if (html5QrCode && isScanning) { try { html5QrCode.resume() } catch {} }
+}
+
+function showToast(msg, type) {
+  const t = document.getElementById('toast')
+  t.textContent = msg; t.className = 'toast show toast-' + type
+  setTimeout(() => { t.className = 'toast' }, 3500)
+}
+
+function escapeHtml(t) {
+  if (!t) return ''
+  return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')
+}
+
+document.getElementById('manualQr').addEventListener('keydown', e => { if (e.key === 'Enter') cariManual() })
+window.addEventListener('beforeunload', () => { if (html5QrCode) html5QrCode.stop().catch(() => {}) })
+
+async function init() {
+  const u = await checkAuth()
+  if (!u) return
+  document.getElementById('userDisplay').textContent = u.full_name || u.email
+  document.getElementById('userAvatar').textContent = (u.full_name||u.email||'A').charAt(0).toUpperCase()
+  document.getElementById('roleLabel').textContent = 'Admin Panel'
+}
+init()
+</script>
+</body>
+</html>

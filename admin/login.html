@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="id">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Login — Guntur Geni</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:Roboto,sans-serif;background:#151515;display:flex;align-items:center;justify-content:center;min-height:100vh;color:#fff}
+.login-box{background:#222;padding:40px;border-radius:10px;width:360px;text-align:center}
+.login-box h2{color:#2F4F2F;margin-bottom:8px}
+.login-box p{color:#888;margin-bottom:24px;font-size:14px}
+.login-box input{width:100%;padding:12px 16px;margin-bottom:16px;border:1px solid #333;background:#2a2a2a;color:#fff;border-radius:6px;font-size:15px}
+.login-box input:focus{outline:none;border-color:#2F4F2F}
+.login-box button{width:100%;padding:12px;background:#2F4F2F;color:#fff;border:none;border-radius:6px;font-size:16px;font-weight:700;cursor:pointer}
+.login-box button:hover{background:#1F3F1F}
+.error{color:#ff4444;font-size:13px;margin-bottom:12px;display:none}
+</style>
+</head>
+<body>
+<div class="login-box">
+  <img src="../img/logo.png" alt="" style="height:50px;margin-bottom:16px;filter:drop-shadow(0 0 6px rgba(255,255,255,0.3)) brightness(1.15)">
+  <h2>Guntur Geni</h2>
+  <p>Panel Admin & Kasir</p>
+  <div class="error" id="error"></div>
+  <input type="email" id="email" placeholder="Email" value="yovi@gunturgeni.com">
+  <input type="password" id="pass" placeholder="Password">
+  <button onclick="login()">MASUK</button>
+</div>
+<script src="js/auth.js"></script>
+<script>
+async function login(){
+  const e=document.getElementById('error');e.style.display='none'
+  try{
+    const d=await signIn(document.getElementById('email').value,document.getElementById('pass').value)
+    const p=await api('/rest/v1/profiles?select=role,full_name&id=eq.'+d.user.id)
+    localStorage.setItem('role', p[0]?.role || 'admin')
+    localStorage.setItem('full_name', p[0]?.full_name || d.user.email)
+    window.location.href = 'index.html'
+  }catch(x){e.textContent='Email atau password salah';e.style.display='block'}
+}
+document.getElementById('pass').addEventListener('keydown',e=>{if(e.key==='Enter')login()})
+</script>
+</body>
+</html>

@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="id">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pembayaran — Guntur Geni</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<aside class="sidebar">
+  <div class="brand"><h2>GUNTUR GENI</h2><small id="roleLabel">Admin Panel</small></div>
+  <nav>
+    <a href="index.html"><span class="nav-icon">📊</span><span>Dashboard</span></a>
+    <a href="scan-qr.html"><span class="nav-icon">📷</span><span>Scan QR</span></a>
+    <a href="members.html"><span class="nav-icon">👥</span><span>Member</span></a>
+    <a href="payments.html"><span class="nav-icon">💰</span><span>Pembayaran</span></a>
+    <a href="attendance.html"><span class="nav-icon">📋</span><span>Presensi</span></a>
+    <a href="trainers.html" class="admin-only"><span class="nav-icon">🏋️</span><span>Trainer</span></a>
+    <div class="nav-footer"><a href="#" onclick="signOut()"><span class="nav-icon">🚪</span><span>Keluar</span></a></div>
+  </nav>
+</aside>
+<div class="main">
+  <div class="topbar">
+    <h1>Pembayaran</h1>
+    <div class="topbar-right"><span id="userDisplay"></span><div class="user-avatar" id="userAvatar">A</div></div></div>
+
+  <div class="search-box"><input type="text" id="search" placeholder="Cari member..." oninput="load()"></div>
+  <div class="card">
+    <div class="stats" style="grid-template-columns:repeat(3,1fr);margin-bottom:16px">
+      <div class="stat-card"><div class="label">Total Pendapatan</div><div class="value" id="totalPendapatan" style="color:var(--green)">Rp0</div></div>
+      <div class="stat-card"><div class="label">Transaksi</div><div class="value" id="totalTransaksi">0</div></div>
+      <div class="stat-card"><div class="label">Hari Ini</div><div class="value" id="hariIni" style="color:var(--accent)">Rp0</div></div>
+    </div>
+    <div class="table-wrap"><table><thead><tr><th>Member</th><th>Plan</th><th>Jumlah</th><th>Metode</th><th>Status</th><th>Tanggal</th></tr></thead><tbody id="list"></tbody></table></div>
+  </div>
+</div>
+<script src="js/auth.js"></script>
+<script>
+async function load(){
+  const u=await checkAuth(); if(!u) return
+  document.getElementById('userDisplay').textContent = u.full_name || u.email
+  document.getElementById('roleLabel').textContent = 'Admin Panel'
+  const q=document.getElementById('search').value
+  try{
+    const p=await api('/rest/v1/payments?select=*,member:members(full_name,email),membership:member_memberships(plan:membership_plans(name))&order=created_at.desc')
+    const total=p.reduce((s,x)=>s+x.amount,0)
+    const today=new Date().toISOString().split('T')[0]
+    const todayP=p.filter(x=>x.paid_at?.startsWith(today))
+    const todayTotal=todayP.reduce((s,x)=>s+x.amount,0)
+    document.getElementById('totalPendapatan').textContent='Rp'+total.toLocaleString()
+    document.getElementById('totalTransaksi').textContent=p.length
+    document.getElementById('hariIni').textContent='Rp'+todayTotal.toLocaleString()
+    const filt=q?p.filter(x=>x.member?.full_name?.toLowerCase().includes(q.toLowerCase())):p
+    document.getElementById('list').innerHTML=filt.map(x=>{
+      const badge=x.status==='paid'?'badge-active':x.status==='pending'?'badge-pending':'badge-expired'
+      return `<tr>
+        <td>${x.member?.full_name||'-'}</td>
+        <td>${x.membership?.plan?.name||'-'}</td>
+        <td>Rp${x.amount.toLocaleString()}</td>
+        <td>${x.method||'-'}</td>
+        <td><span class="badge ${badge}">${x.status}</span></td>
+        <td>${x.paid_at?new Date(x.paid_at).toLocaleDateString('id'):'-'}</td>
+      </tr>`
+    }).join('')
+  }catch(e){console.error(e)}
+}
+load()
+</script>
+</body>
+</html>

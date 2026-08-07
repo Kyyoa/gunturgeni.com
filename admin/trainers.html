@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="id">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trainer — Guntur Geni</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<aside class="sidebar">
+  <div class="brand"><h2>GUNTUR GENI</h2><small id="roleLabel">Admin Panel</small></div>
+  <nav>
+    <a href="index.html"><span class="nav-icon">📊</span><span>Dashboard</span></a>
+    <a href="scan-qr.html"><span class="nav-icon">📷</span><span>Scan QR</span></a>
+    <a href="members.html"><span class="nav-icon">👥</span><span>Member</span></a>
+    <a href="payments.html"><span class="nav-icon">💰</span><span>Pembayaran</span></a>
+    <a href="attendance.html"><span class="nav-icon">📋</span><span>Presensi</span></a>
+    <a href="trainers.html" class="admin-only"><span class="nav-icon">🏋️</span><span>Trainer</span></a>
+    <div class="nav-footer"><a href="#" onclick="signOut()"><span class="nav-icon">🚪</span><span>Keluar</span></a></div>
+  </nav>
+</aside>
+<div class="main">
+  <div class="topbar">
+    <h1>Trainer</h1>
+    <div class="topbar-right"><span id="userDisplay"></span><div class="user-avatar" id="userAvatar">A</div></div></div>
+
+  <div class="card">
+    <div class="table-wrap"><table><thead><tr><th>Nama</th><th>Spesialisasi</th><th>Telepon</th><th>Aksi</th></tr></thead><tbody id="list"></tbody></table></div>
+  </div>
+</div>
+
+<div class="modal" id="modal"><div class="modal-content">
+  <h3>Tambah / Edit Trainer</h3>
+  <form onsubmit="save(event)">
+    <input type="hidden" id="tid">
+    <input id="name" placeholder="Nama Trainer" required style="margin-bottom:12px">
+    <input id="specialization" placeholder="Spesialisasi" style="margin-bottom:12px">
+    <input id="phone" placeholder="Telepon" style="margin-bottom:16px">
+    <div style="display:flex;gap:8px">
+      <button type="submit" class="btn btn-pr">Simpan</button>
+      <button type="button" class="btn btn-outline" onclick="closeModal()">Batal</button>
+    </div>
+  </form>
+</div></div>
+
+<script src="js/auth.js"></script>
+<script>
+async function load(){
+  const u=await checkAuth(); if(!u) return
+  document.getElementById('userDisplay').textContent = u.full_name
+  document.getElementById('roleLabel').textContent = 'Admin Panel'
+
+  try{
+    const t=await api('/rest/v1/trainers?select=*&order=name')
+    document.getElementById('list').innerHTML=t.map(x=>{
+      const actions = `<button class="btn btn-sm btn-outline" onclick="edit('${x.id}')">✏️</button>
+           <button class="btn btn-sm btn-red" onclick="hapus('${x.id}')">🗑️</button>`
+      return `<tr>
+        <td>${x.name}</td><td>${x.specialization||'-'}</td><td>${x.phone||'-'}</td>
+        <td class="actions">${actions}</td>
+      </tr>`
+    }).join('')
+  }catch(e){console.error(e)}
+}
+function showModal(){document.getElementById('modal').classList.add('show')}
+function closeModal(){document.getElementById('modal').classList.remove('show');document.getElementById('tid').value='';document.getElementById('name').value='';document.getElementById('specialization').value='';document.getElementById('phone').value=''}
+async function save(e){
+  e.preventDefault()
+  const id=document.getElementById('tid').value
+  const body={name:document.getElementById('name').value,specialization:document.getElementById('specialization').value,phone:document.getElementById('phone').value}
+  try{
+    if(id) await api(`/rest/v1/trainers?id=eq.${id}`,{method:'PATCH',body:JSON.stringify(body)})
+    else await api('/rest/v1/trainers',{method:'POST',body:JSON.stringify(body)})
+    closeModal();load()
+  }catch(e){alert('Gagal: '+e.message)}
+}
+async function edit(id){
+  const r=await api(`/rest/v1/trainers?select=*&id=eq.${id}`)
+  const d=r[0];document.getElementById('tid').value=d.id;document.getElementById('name').value=d.name;document.getElementById('specialization').value=d.specialization||'';document.getElementById('phone').value=d.phone||'';showModal()
+}
+async function hapus(id){
+  if(!confirm('Hapus trainer ini?')) return
+  await api(`/rest/v1/trainers?id=eq.${id}`,{method:'DELETE'})
+  load()
+}
+load()
+</script>
+</body>
+</html>

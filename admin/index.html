@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dashboard — Guntur Geni</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<aside class="sidebar">
+  <div class="brand"><h2>GUNTUR GENI</h2><small id="roleLabel">Admin Panel</small></div>
+  <nav>
+    <a href="index.html" class="active"><span class="nav-icon">📊</span><span>Dashboard</span></a>
+    <a href="scan-qr.html"><span class="nav-icon">📷</span><span>Scan QR</span></a>
+    <a href="members.html"><span class="nav-icon">👥</span><span>Member</span></a>
+    <a href="payments.html"><span class="nav-icon">💰</span><span>Pembayaran</span></a>
+    <a href="attendance.html"><span class="nav-icon">📋</span><span>Presensi</span></a>
+    <a href="trainers.html" class="admin-only"><span class="nav-icon">🏋️</span><span>Trainer</span></a>
+    <div class="nav-footer"><a href="#" onclick="signOut()"><span class="nav-icon">🚪</span><span>Keluar</span></a></div>
+  </nav>
+</aside>
+<div class="main">
+  <div class="topbar">
+    <h1>Dashboard</h1>
+    <div class="topbar-right"><span id="userDisplay"></span><div class="user-avatar" id="userAvatar">A</div></div>
+  </div>
+  <div class="stats" id="stats"></div>
+  <div class="card">
+    <div class="section-title"><span>Member Terbaru</span><a href="members.html" class="btn btn-pr btn-sm">Lihat Semua</a></div>
+    <div class="table-wrap">
+      <table><thead><tr><th>Nama</th><th>Email</th><th>Plan</th><th>Berlaku</th><th>Status</th></tr></thead><tbody id="recentMembers"></tbody></table>
+    </div>
+  </div>
+</div>
+<script src="js/auth.js"></script>
+<script>
+async function init(){
+  const u=await checkAuth(); if(!u) return
+  document.getElementById('userDisplay').textContent = u.full_name || u.email
+  document.getElementById('userAvatar').textContent = (u.full_name||u.email||'A').charAt(0).toUpperCase()
+  document.getElementById('roleLabel').textContent = 'Admin Panel'
+  document.querySelectorAll('.admin-only').forEach(el => el.style.display = u.role === 'admin' ? '' : 'none')
+  loadStats(); loadRecent()
+}
+async function loadStats(){
+  try{
+    const m=await api('/rest/v1/members?select=id,status&deleted_at=is.null')
+    const p=await api('/rest/v1/payments?select=amount,status&status=eq.paid')
+    const today=new Date().toISOString().split('T')[0]
+    const a=await api(`/rest/v1/attendances?select=id&checked_in_at=gte.${today}`)
+    const active=m.filter(x=>x.status==='active').length
+    const totalPay=p.reduce((s,x)=>s+x.amount,0)
+    document.getElementById('stats').innerHTML=`
+      <div class="stat-card"><div class="label">Total Member</div><div class="value">${m.length}</div><div class="sub">${active} aktif</div></div>
+      <div class="stat-card"><div class="label">Pendapatan</div><div class="value" style="color:var(--green)">Rp ${totalPay.toLocaleString()}</div><div class="sub">${p.length} transaksi</div></div>
+      <div class="stat-card"><div class="label">Presensi Hari Ini</div><div class="value">${a.length}</div></div>
+      <div class="stat-card"><div class="label">Member Aktif</div><div class="value" style="color:var(--accent)">${active}</div></div>
+    `
+  }catch(e){console.error('Stats:',e)}
+}
+async function loadRecent(){
+  try{
+    const m=await api("/rest/v1/members?select=id,full_name,email,status,membership_expires_at&deleted_at=is.null&order=created_at.desc&limit=10")
+    const mm=await api("/rest/v1/member_memberships?select=member_id,ends_at,status,plan:membership_plans(name)&order=created_at.desc&limit=20")
+    const map={}; mm.forEach(x=>{if(!map[x.member_id])map[x.member_id]=x})
+    document.getElementById('recentMembers').innerHTML=m.map(x=>{
+      const mem=map[x.id]
+      const plan=mem?.plan?.name||'-'
+      const end=mem?.ends_at||x.membership_expires_at||'-'
+      const badge=x.status==='active'?'badge-active':x.status==='expired'?'badge-expired':'badge-pending'
+      return '<tr><td>'+x.full_name+'</td><td>'+x.email+'</td><td>'+plan+'</td><td>'+end+'</td><td><span class="badge '+badge+'">'+x.status+'</span></td></tr>'
+    }).join('')
+  }catch(e){console.error('Recent:',e)}
+}
+init()
+</script>
+</body>
+</html>

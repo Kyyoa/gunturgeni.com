@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="id">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Presensi — Guntur Geni</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<aside class="sidebar">
+  <div class="brand"><h2>GUNTUR GENI</h2><small id="roleLabel">Admin Panel</small></div>
+  <nav>
+    <a href="index.html"><span class="nav-icon">📊</span><span>Dashboard</span></a>
+    <a href="scan-qr.html"><span class="nav-icon">📷</span><span>Scan QR</span></a>
+    <a href="members.html"><span class="nav-icon">👥</span><span>Member</span></a>
+    <a href="payments.html"><span class="nav-icon">💰</span><span>Pembayaran</span></a>
+    <a href="attendance.html"><span class="nav-icon">📋</span><span>Presensi</span></a>
+    <a href="trainers.html" class="admin-only"><span class="nav-icon">🏋️</span><span>Trainer</span></a>
+    <div class="nav-footer"><a href="#" onclick="signOut()"><span class="nav-icon">🚪</span><span>Keluar</span></a></div>
+  </nav>
+</aside>
+<div class="main">
+  <div class="topbar">
+    <h1>Presensi</h1>
+    <div class="topbar-right"><span id="userDisplay"></span><div class="user-avatar" id="userAvatar">A</div></div></div>
+
+  <div class="card">
+    <div class="table-wrap"><table><thead><tr><th>Member</th><th>Waktu Check-in</th><th>Sumber</th></tr></thead><tbody id="list"></tbody></table></div>
+  </div>
+</div>
+<script src="js/auth.js"></script>
+<script>
+async function load(){
+  const u=await checkAuth(); if(!u) return
+  document.getElementById('userDisplay').textContent = u.full_name || u.email
+  document.getElementById('roleLabel').textContent = 'Admin Panel'
+  try{
+    const a=await api('/rest/v1/attendances?select=*,member:members(full_name)&order=checked_in_at.desc&limit=100')
+    document.getElementById('list').innerHTML=a.map(x=>{
+      const d=new Date(x.checked_in_at)
+      return `<tr>
+        <td>${x.member?.full_name||'-'}</td>
+        <td>${d.toLocaleDateString('id')} ${d.toLocaleTimeString('id',{hour:'2-digit',minute:'2-digit'})}</td>
+        <td>${x.source}</td>
+      </tr>`
+    }).join('')
+  }catch(e){console.error(e)}
+}
+load()
+</script>
+</body>
+</html>

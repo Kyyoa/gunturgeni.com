@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="id">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Member — Guntur Geni</title>
+<link rel="stylesheet" href="style.css">
+<style>.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);align-items:center;justify-content:center;z-index:999}.modal.show{display:flex}.modal-content{background:var(--card);padding:28px;border-radius:10px;width:420px;max-width:90vw}.modal-content select{width:100%;padding:10px 14px;border:1px solid #333;border-radius:6px;background:#2a2a2a;color:#fff;font-size:14px;margin-bottom:12px}.modal-content input{width:100%;padding:10px 14px;border:1px solid #333;border-radius:6px;background:#2a2a2a;color:#fff;font-size:14px;margin-bottom:12px}.modal-content input:focus,.modal-content select:focus{border-color:var(--accent);outline:none}.modal-content h3{margin-bottom:16px}</style>
+</head>
+<body>
+<aside class="sidebar">
+  <div class="brand"><h2>GUNTUR GENI</h2><small id="roleLabel">Admin Panel</small></div>
+  <nav>
+    <a href="index.html"><span class="nav-icon">📊</span><span>Dashboard</span></a>
+    <a href="scan-qr.html"><span class="nav-icon">📷</span><span>Scan QR</span></a>
+    <a href="members.html"><span class="nav-icon">👥</span><span>Member</span></a>
+    <a href="payments.html"><span class="nav-icon">💰</span><span>Pembayaran</span></a>
+    <a href="attendance.html"><span class="nav-icon">📋</span><span>Presensi</span></a>
+    <a href="trainers.html" class="admin-only"><span class="nav-icon">🏋️</span><span>Trainer</span></a>
+    <div class="nav-footer"><a href="#" onclick="signOut()"><span class="nav-icon">🚪</span><span>Keluar</span></a></div>
+  </nav>
+</aside>
+<div class="main">
+  <div class="topbar">
+    <h1>Member</h1>
+    <div class="topbar-right"><span id="userDisplay"></span><div class="user-avatar" id="userAvatar">A</div></div></div>
+
+  <div class="search-box"><input type="text" id="search" placeholder="Cari nama / email..." oninput="load()"></div>
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <div style="color:#aaa;font-size:14px">Total: <span id="totalCount">0</span> member</div>
+      <button class="btn btn-pr" onclick="showModal()">+ Tambah Member</button>
+    </div>
+    <div class="table-wrap"><table><thead><tr><th>Nama</th><th>Email</th><th>Telepon</th><th>QR</th><th>Status</th><th>Member</th><th>Aksi</th></tr></thead><tbody id="list"></tbody></table></div>
+  </div>
+</div>
+
+<div class="modal" id="modal"><div class="modal-content">
+  <form onsubmit="save(event)">
+    <input type="hidden" id="mid">
+    <h3 id="modalTitle">Tambah Member Baru</h3>
+    <input id="full_name" placeholder="Nama Lengkap" required>
+    <input id="email" type="email" placeholder="Email" required>
+    <input id="phone" placeholder="Telepon">
+    <select id="status">
+      <option value="pending">Pending</option>
+      <option value="active">Active</option>
+      <option value="expired">Expired</option>
+    </select>
+    <div id="newPlanSection">
+      <select id="newPlan">
+        <option value="">— Tanpa Paket —</option>
+        <option>Member Baru</option>
+        <option>Perpanjang Member</option>
+        <option>Daily Pass</option>
+      </select>
+    </div>
+    <div id="editSection" style="display:none">
+      <p style="color:var(--muted);font-size:12px;margin-bottom:8px">Edit Expiry Date</p>
+      <div style="display:flex;gap:8px;margin-bottom:12px">
+        <input type="date" id="expStarts" style="flex:1">
+        <input type="date" id="expEnds" style="flex:1">
+      </div>
+      <select id="addPlan">
+        <option value="">— Tambah Paket —</option>
+        <option>Member Baru</option>
+        <option>Perpanjang Member</option>
+        <option>Daily Pass</option>
+      </select>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button type="submit" class="btn btn-pr">Simpan</button>
+      <button type="button" class="btn btn-outline" onclick="closeModal()">Batal</button>
+    </div>
+  </form>
+</div></div>
+
+<script src="js/auth.js"></script>
+<script>
+let userRole = 'admin'
+
+async function load(){
+  const u=await checkAuth(); if(!u) return
+  document.getElementById('userDisplay').textContent = u.full_name
+  document.getElementById('roleLabel').textContent = 'Admin Panel'
+
+  const q=document.getElementById('search').value
+  const f=q?`&or=(full_name.ilike.*${q}*,email.ilike.*${q}*)`:''  // search all (client-side deleted filter)
+  try{
+    const m=await api(`/rest/v1/members?select=id,full_name,email,phone,status,membership_expires_at,profile_id,deleted_at&deleted_at=is.null&order=created_at.desc${f}`)
+    const mm=await api("/rest/v1/member_memberships?select=member_id,status,ends_at,plan:membership_plans(name)&order=created_at.desc")
+    const planMap={}; mm.forEach(x=>{if(!planMap[x.member_id])planMap[x.member_id]=x})
+    document.getElementById('totalCount').textContent = m.length
+    document.getElementById('list').innerHTML=m.map(x=>{
+      if(x.deleted_at) return ''
+      const mem=planMap[x.id]
+      const badge=x.status==='active'?'badge-active':x.status==='expired'?'badge-expired':'badge-pending'
+      const deleteBtn = userRole === 'admin'
+        ? `<button class="btn btn-sm btn-danger" onclick="del('${x.id}','${x.full_name}')">🗑️</button>`
+        : ''
+      return `<tr>
+        <td>${x.full_name}</td><td>${x.email||'-'}</td><td>${x.phone||'-'}</td>
+        <td><button class="btn btn-sm btn-outline" onclick="showQR('${x.id}','${x.full_name}')">📱 QR</button> <button class="btn btn-sm btn-ghost" onclick="copyId('${x.id}',this)" title="Salin UUID">📋</button></td>
+        <td><span class="badge ${badge}">${x.status}</span></td>
+        <td>${mem?mem.plan?.name+ ' s.d ' +mem.ends_at:'-'}</td>
+        <td class="actions">
+          <button class="btn btn-sm btn-outline" onclick="edit('${x.id}')">✏️</button>
+          ${deleteBtn}
+        </td>
+      </tr>`
+    }).join('')
+  }catch(e){console.error(e)}
+}
+
+function showModal(){
+  document.getElementById('mid').value=''
+  document.getElementById('full_name').value=''
+  document.getElementById('email').value=''
+  document.getElementById('phone').value=''
+  document.getElementById('status').value='pending'
+  document.getElementById('modalTitle').textContent='Tambah Member Baru'
+  document.getElementById('newPlanSection').style.display='block'
+  document.getElementById('editSection').style.display='none'
+  document.getElementById('modal').classList.add('show')
+}
+function closeModal(){document.getElementById('modal').classList.remove('show')}
+
+async function save(e){
+  e.preventDefault()
+  const id=document.getElementById('mid').value
+  const name=document.getElementById('full_name').value
+  const email=document.getElementById('email').value
+  const phone=document.getElementById('phone').value
+  try{
+    if(id){
+      const status=document.getElementById('status').value
+      const body={full_name:name,email,phone,status}
+      const expS=document.getElementById('expStarts').value
+      const expE=document.getElementById('expEnds').value
+      // Update member status & expiry dates
+      await api(`/rest/v1/members?id=eq.${id}`,{method:'PATCH',body:JSON.stringify(body)})
+      // Update expiry date langsung di member_memberships
+      if(expS && expE){
+        const mems=await api(`/rest/v1/member_memberships?select=id&member_id=eq.${id}&order=ends_at.desc&limit=1`)
+        if(mems.length){
+          await api(`/rest/v1/member_memberships?id=eq.${mems[0].id}`,{method:'PATCH',body:JSON.stringify({starts_at:expS,ends_at:expE})})
+        }else{
+          // Belum ada membership record, buat baru pake plan pertama
+          const plan=await api('/rest/v1/membership_plans?select=id&limit=1')
+          if(plan.length){
+            await api('/rest/v1/member_memberships',{method:'POST',body:JSON.stringify({member_id:id,plan_id:plan[0].id,starts_at:expS,ends_at:expE,status:'active'})})
+          }
+        }
+      }
+      const addP=document.getElementById('addPlan').value
+      if(addP){
+        const plan=await api(`/rest/v1/membership_plans?name=eq.${addP}`)
+        if(plan.length){
+          const r=await api('/rest/v1/rpc/renew_membership',{method:'POST',body:JSON.stringify({p_member_id:id,p_plan_id:plan[0].id}),headers:{'Content-Type':'application/json'}})
+          console.log('renewal:',r)
+        }
+      }
+    }else{
+      const planName=document.getElementById('newPlan').value
+      const plan=await api(`/rest/v1/membership_plans?name=eq.${encodeURIComponent(planName)}`)
+      const planId=plan.length?plan[0].id:null
+      const r=await api('/rest/v1/rpc/create_member_with_membership',{
+        method:'POST',
+        body:JSON.stringify({p_full_name:name,p_email:email,p_phone:phone,p_plan_id:planId}),
+        headers:{'Content-Type':'application/json'}
+      })
+      if(r.error)throw new Error(r.error)
+      console.log('created:',r)
+    }
+    closeModal();load()
+  }catch(e){alert('Gagal: '+e.message)}
+}
+
+async function edit(id){
+  const r=await api(`/rest/v1/members?select=*&id=eq.${id}`)
+  const d=r[0]
+  document.getElementById('mid').value=d.id
+  document.getElementById('full_name').value=d.full_name
+  document.getElementById('email').value=d.email
+  document.getElementById('phone').value=d.phone||''
+  document.getElementById('status').value=d.status
+  document.getElementById('expStarts').value=''
+  document.getElementById('expEnds').value=''
+  // Ambil membership aktif buat isi expiry date
+  try{
+    const mems=await api(`/rest/v1/member_memberships?select=starts_at,ends_at&member_id=eq.${id}&order=ends_at.desc&limit=1`)
+    if(mems.length){
+      document.getElementById('expStarts').value=mems[0].starts_at
+      document.getElementById('expEnds').value=mems[0].ends_at
+    }
+  }catch{}
+  document.getElementById('modalTitle').textContent='Edit Member'
+  document.getElementById('newPlanSection').style.display='none'
+  document.getElementById('editSection').style.display='block'
+  document.getElementById('addPlan').value=''
+  document.getElementById('modal').classList.add('show')
+}
+
+async function del(id,name){
+  if(!confirm(`Hapus member "${name}"?`)) return
+  try{
+    await api('/rest/v1/rpc/soft_delete_member',{method:'POST',body:JSON.stringify({p_member_id:id}),headers:{'Content-Type':'application/json'}})
+    load()
+  }catch(e){alert('Gagal hapus: '+e.message)}
+}
+
+function showQR(id,name){
+  const url=`${window.location.origin}/admin/qr.html?id=${id}`
+  const w=window.open('','QR','width=400,height=500')
+  w.document.write(`<html><head><title>QR ${name}</title>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1/qrcode.min.js"><\/script>
+  <style>body{text-align:center;font-family:sans-serif;padding:40px;background:#fff}
+  h3{margin:20px 0 10px} p{color:#666;font-size:14px}
+  #qrcode{margin:20px auto;display:inline-block;padding:16px;border:2px solid #2F4F2F;border-radius:8px}
+  button{margin-top:20px;padding:10px 20px;background:#2F4F2F;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:14px;font-weight:700}
+  @media print{button{display:none}}
+  </style></head><body>
+  <h2>⚡ Guntur Geni</h2>
+  <h3>${name}</h3>
+  <div id="qrcode"></div>
+  <p>Scan QR ini untuk presensi</p>
+  <button onclick="window.print()">🖨️ Cetak</button>
+  <script>
+  new QRCode(document.getElementById('qrcode'),{text:'${id}',width:200,height:200})
+  <\/script></body></html>`)
+}
+
+function copyId(id, el) {
+  navigator.clipboard.writeText(id).then(() => {
+    el.textContent = '✅'; setTimeout(() => el.textContent = '📋', 1500)
+  }).catch(() => alert('Gagal salin UUID'))
+}
+
+async function init(){await checkAuth();load()}
+init()
+</script>
+</body>
+</html>
