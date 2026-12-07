@@ -135,7 +135,7 @@
                             <div class="hi-text">
                                 <span>— KYYOA GYM —</span>
                                 <h1><strong>Bentuk</strong> Tubuh Impianmu</h1>
-                                <a href="#" class="primary-btn">Mulai Sekarang</a>
+                                <a href="#" class="primary-btn" onclick="event.preventDefault();waAdmin()">Mulai Sekarang</a>
                             </div>
                         </div>
                     </div>
@@ -148,7 +148,7 @@
                             <div class="hi-text">
                                 <span>— KYYOA GYM —</span>
                                 <h1><strong>Bentuk</strong> Tubuh Impianmu</h1>
-                                <a href="#" class="primary-btn">Mulai Sekarang</a>
+                                <a href="#" class="primary-btn" onclick="event.preventDefault();waAdmin()">Mulai Sekarang</a>
                             </div>
                         </div>
                     </div>
@@ -297,7 +297,7 @@
     <!-- Banner Section End -->
 
     <!-- Pricing Section Begin -->
-    <section class="pricing-section spad">
+    <section class="pricing-section spad" id="pricing">
         <div class="container">
             <div class="row">
                 <div class="col-lg-12">
@@ -366,6 +366,37 @@
         </div>
     </section>
     <!-- Pricing Section End -->
+
+    <!-- App Download Section Begin -->
+    <section class="appdownload-section spad" style="background:#111111">
+        <div class="container">
+            <div class="row justify-content-center">
+                <div class="col-lg-6 col-md-8">
+                    <div style="text-align:center;padding:40px 30px;border:1px solid #464646;transform:skewY(-4deg);transition:all .5s;background:#111111" onmouseover="this.style.background='#151515';this.style.borderColor='#2F4F2F'" onmouseout="this.style.background='#111111';this.style.borderColor='#464646'">
+                        <div style="transform:skewY(4deg)">
+                            <div style="margin-bottom:14px">
+                                <i class="fa fa-android" style="font-size:48px;color:#2F4F2F"></i>
+                            </div>
+                            <div class="section-title" style="margin-bottom:10px">
+                                <span>APLIKASI GGfitnes</span>
+                                <h2 style="color:#fff">LATIHAN DI GENGGAMAN</h2>
+                            </div>
+                            <ul style="list-style:none;padding:0;margin:0 0 26px;color:#aaa;font-size:15px;line-height:2">
+                                <li><i class="fa fa-check" style="color:#2F4F2F;margin-right:8px"></i>Panduan latihan lengkap</li>
+                                <li><i class="fa fa-check" style="color:#2F4F2F;margin-right:8px"></i>Favorit &amp; riwayat latihan</li>
+                                <li><i class="fa fa-check" style="color:#2F4F2F;margin-right:8px"></i>Rencana latihan pribadi</li>
+                            </ul>
+                            <a href="downloads/GGfitnes.apk" download class="primary-btn btn-normal" style="text-decoration:none;display:inline-block">
+                                <i class="fa fa-download" style="margin-right:8px"></i>UNDUH APK
+                            </a>
+                            <p style="color:#666;font-size:12px;margin-top:14px;letter-spacing:1px">Android · 23 MB · Gratis</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+    <!-- App Download Section End -->
 
     <!-- Gallery Section Begin -->
     <div class="gallery-section">
@@ -564,14 +595,7 @@
             <div class="row">
                 <div class="col-lg-12 text-center">
                     <div class="copyright-text">
-                        <p>
-                            <!-- Link back to Colorlib can't be removed. Template is licensed under CC BY 3.0. -->
-                            Copyright &copy;
-                            <script>
-                                document.write(new Date().getFullYear());
-                            </script> All rights reserved | Kyyoa Gym <i class="fa fa-heart" aria-hidden="true"></i> by <a href="https://ajay-dhangar.github.io/Responsive-portfolio-website.github.io/" target="_blank">Ajay Dhangar</a>
-                            <!-- Link back to Colorlib can't be removed. Template is licensed under CC BY 3.0. -->
-                        </p>
+                        <p>Copyright &copy;<script>document.write(new Date().getFullYear());</script> Guntur Geni Fitness Center. All rights reserved.</p>
                     </div>
                 </div>
             </div>
@@ -601,7 +625,7 @@
     <script src="./js/main.js"></script>
     <script src="./js/supabase-client.js"></script>
 
-    <!-- Daftar Modal -->
+    <!-- Daftar Modal (anonim, tanpa login) -->
     <div class="daftar-modal" id="daftarModal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.7);z-index:9999;align-items:center;justify-content:center">
         <div style="background:#1e1e1e;padding:32px;border-radius:10px;width:420px;max-width:90vw;color:#fff">
             <h3 style="color:#2F4F2F;margin-bottom:8px" id="daftarTitle">Daftar Member Baru</h3>
@@ -620,17 +644,22 @@
                 </div>
             </form>
             <p id="daftarMsg" style="margin-top:12px;font-size:13px;display:none"></p>
+            <a id="waBtn" href="#" target="_blank" rel="noopener" style="display:none;margin-top:10px;padding:12px;background:#22c55e;color:#fff;border-radius:6px;font-weight:700;text-align:center;text-decoration:none;font-size:14px">💬 Konfirmasi ke Admin via WhatsApp</a>
         </div>
     </div>
 
     <script>
+    const ADMIN_WA='6285165852804';
+    function waAdmin(){
+        window.open('https://wa.me/'+ADMIN_WA+'?text='+encodeURIComponent('Halo Admin, saya mau mulai latihan di Guntur Geni. Info membership dong!'),'_blank');
+    }
     function showDaftar(plan){
         document.getElementById('selectedPlan').value=plan;
         document.getElementById('daftarTitle').textContent=plan==='Daily Pass'?'Daily Pass':plan==='Member Baru'?'Member Baru':'Perpanjang Member';
         document.getElementById('daftarPlan').textContent='Rp '+(plan==='Daily Pass'?'15.000':plan==='Member Baru'?'70.000':'50.000');
         document.getElementById('daftarModal').style.display='flex';
     }
-    function closeDaftar(){document.getElementById('daftarModal').style.display='none';document.getElementById('daftarMsg').style.display='none'}
+    function closeDaftar(){document.getElementById('daftarModal').style.display='none';document.getElementById('daftarMsg').style.display='none';document.getElementById('waBtn').style.display='none'}
     document.getElementById('daftarForm').addEventListener('submit',async function(e){
         e.preventDefault();
         const btn=e.target.querySelector('button[type=submit]');
@@ -649,9 +678,12 @@
             if(!r.ok)throw new Error((await r.text())||'Gagal');
             msg.style.display='block';msg.style.color='#22c55e';
             msg.textContent='✅ Pendaftaran berhasil! Silakan datang ke gym untuk aktivasi.';
+            const waText=encodeURIComponent('Halo Admin, saya '+name+' ('+email+'), mau aktivasi membership '+plan+'.');
+            const waBtn=document.getElementById('waBtn');
+            waBtn.href='https://wa.me/'+ADMIN_WA+'?text='+waText;
+            waBtn.style.display='block';
             document.getElementById('daftarName').value='';document.getElementById('daftarEmail').value='';document.getElementById('daftarPhone').value='';
-            setTimeout(closeDaftar,3000);
-        }catch(x){msg.style.display='block';msg.style.color='#ef4444';msg.textContent='Gagal: '+x.message}
+        }catch(x){msg.style.display='block';msg.style.color='#ef4444';msg.textContent='Gagal: '+x.message;document.getElementById('waBtn').style.display='none'}
         btn.disabled=false;btn.textContent='Daftar Sekarang';
     });
     </script>
